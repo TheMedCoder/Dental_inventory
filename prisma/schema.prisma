@@ -1,0 +1,104 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Get a free hosted Postgres database in seconds: `npx create-db`
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  ADMIN
+  PHARMACIST
+  VIEWER
+}
+
+enum MovementType {
+  IN
+  OUT
+  ADJUSTMENT
+  WRITE_OFF
+}
+
+model User {
+  id            String          @id @default(uuid())
+  email         String          @unique
+  passwordHash  String
+  fullName      String
+  role          UserRole        @default(VIEWER)
+  createdAt     DateTime        @default(now())
+  updatedAt     DateTime        @updatedAt
+
+  movements     StockMovement[]
+}
+
+model Category {
+  id          String     @id @default(uuid())
+  name        String     @unique
+  nameAr      String?
+  description String?
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+
+  materials   Material[]
+}
+
+model Material {
+  id                     String        @id @default(uuid())
+  name                   String
+  nameAr                 String?
+  sku                    String        @unique
+  barcode                String?       @unique
+  categoryId             String
+  lowStockThresholdPct   Int           @default(20)
+  expiryWarningMonths    Int           @default(6)
+  idealMonthlyQuantity   Int           @default(0)
+  createdAt              DateTime      @default(now())
+  updatedAt              DateTime      @updatedAt
+
+  category               Category      @relation(fields: [categoryId], references: [id])
+  batches                StockBatch[]
+
+  @@index([categoryId])
+}
+
+model StockBatch {
+  id                String          @id @default(uuid())
+  materialId        String
+  batchNumber       String
+  lotNumber         String
+  productionDate    DateTime
+  expiryDate        DateTime
+  quantityOnHand    Int
+  originalQuantity  Int
+  createdAt         DateTime        @default(now())
+  updatedAt         DateTime        @updatedAt
+
+  material          Material        @relation(fields: [materialId], references: [id])
+  movements         StockMovement[]
+
+  @@unique([materialId, batchNumber, lotNumber])
+  @@index([materialId])
+  @@index([expiryDate])
+}
+
+model StockMovement {
+  id                 String        @id @default(uuid())
+  batchId            String
+  type               MovementType
+  quantity           Int
+  performedByUserId  String
+  note               String?
+  createdAt          DateTime      @default(now())
+
+  batch              StockBatch    @relation(fields: [batchId], references: [id])
+  performedByUser    User          @relation(fields: [performedByUserId], references: [id])
+
+  @@index([batchId])
+  @@index([createdAt])
+}
